@@ -1,0 +1,901 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Ishtiyaq bot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Ishtiyaq bot is a paper-trading bot dashboard for a synthetic memecoin market. Ten agents (new pairs, volume spike, whale tracker, holder check, entry timer, rug shield, sizer, executor, take profit, stop guard) feed one core that opens up to three simulated positions from a $50 balance (choose $10, $50 or $100). Shows live candles, open positions with stop and target sliders, a balance chart and a trade feed. Pink pastel mobile app look.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one-column phone app. Intro card, then a desk: balance, 10-agent hub around a core, focus candles, token tabs, positions, balance chart, feed. */
+:root {
+  --bg: #fde8f3;
+  --bg-grid: rgba(226, 61, 154, .07);
+  --surface: rgba(255, 255, 255, .74);
+  --surface-2: rgba(255, 255, 255, .5);
+  --ink: #2b1027;
+  --muted: #8a647e;
+  --line: #f0bfd9;
+  --accent: #de3a97;
+  --accent-soft: #fbd0e6;
+  --core: #3a0f33;
+  --core-ink: #fff0f8;
+  --gold: #f2a100;
+  --gold-ink: #3a2500;
+  --f-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --f-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17080f; --bg-grid: rgba(255, 93, 177, .06); --surface: rgba(255, 255, 255, .06); --surface-2: rgba(255, 255, 255, .035);
+    --ink: #ffe8f4; --muted: #b98aa9; --line: #4b2441; --accent: #ff62b4; --accent-soft: #4a1d3d;
+    --core: #ff62b4; --core-ink: #2b0a22; --gold: #ffb62e; --gold-ink: #2b1c00; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17080f; --bg-grid: rgba(255, 93, 177, .06); --surface: rgba(255, 255, 255, .06); --surface-2: rgba(255, 255, 255, .035);
+  --ink: #ffe8f4; --muted: #b98aa9; --line: #4b2441; --accent: #ff62b4; --accent-soft: #4a1d3d;
+  --core: #ff62b4; --core-ink: #2b0a22; --gold: #ffb62e; --gold-ink: #2b1c00; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background-color: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.35;
+  background-image: linear-gradient(var(--bg-grid) 1px, transparent 1px), linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 28px;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 640px; margin: 0 auto; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--f-mono); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* intro */
+#intro { min-height: calc(100vh - 60px); display: flex; flex-direction: column; justify-content: center; gap: 26px; padding-block: 24px; }
+.sigil-wrap { display: grid; place-items: center; }
+.sigil-wrap .glow { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, var(--accent-soft) 0%, transparent 68%); }
+.sigil-wrap svg { width: 78px; height: 78px; color: var(--accent); animation: spin 18s linear infinite; }
+.intro-title { text-align: center; }
+.intro-title h1 { margin: 0; font: 700 34px/1.05 var(--f-display); letter-spacing: -.02em; text-wrap: balance; }
+.intro-title h1 em { font-style: normal; color: var(--accent); }
+.intro-title p { margin: 10px 0 0; font: 500 10.5px var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.points { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.points li { display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 500; }
+.points .ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.points svg, .acard svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.start { width: 100%; padding: 16px; border: 0; border-radius: 16px; font: 700 16px var(--f-display); letter-spacing: .01em; color: #fff; background: linear-gradient(180deg, #ee5eb0, #cc2f8a); box-shadow: 0 10px 24px -10px rgba(222, 58, 151, .8), inset 0 1px 0 rgba(255, 255, 255, .35); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.start svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.start:active { transform: translateY(1px); }
+.fine { text-align: center; font: 500 10px var(--f-mono); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+
+/* desk */
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.top h2 { margin: 0; font: 700 22px/1.05 var(--f-display); letter-spacing: -.02em; }
+.top h2 em { font-style: normal; color: var(--accent); }
+.sim { display: grid; justify-items: end; gap: 4px; text-align: right; }
+.pill-sim { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; background: var(--core); color: var(--core-ink); font: 700 10.5px var(--f-mono); letter-spacing: .1em; }
+.pill-sim i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); animation: blink 1.4s ease-in-out infinite; }
+.sim small { font: 500 9.5px var(--f-mono); color: var(--muted); letter-spacing: .04em; }
+.controls { margin-top: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ctl { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 10px; font: 600 11.5px var(--f-mono); color: var(--ink); min-height: 32px; }
+.ctl[aria-pressed="true"] { background: var(--core); color: var(--core-ink); border-color: var(--core); }
+.ctl.ico { display: inline-flex; align-items: center; gap: 6px; }
+.ctl svg { width: 12px; height: 12px; fill: currentColor; }
+.spacer { flex: 1; }
+
+.wrow { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wbtn { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent); border-radius: 10px; padding: 6px 12px; font: 700 11.5px var(--f-mono); min-height: 32px; }
+.wbtn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.wbtn i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .5; }
+.wbtn[aria-pressed="true"] i { opacity: 1; }
+.wmsg { flex: 1 1 180px; margin: 0; font: 500 10px/1.45 var(--f-mono); color: var(--muted); letter-spacing: .02em; }
+.balance { margin-top: 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: end; }
+.lbl { font: 500 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.big { font: 700 clamp(40px, 13vw, 58px)/1 var(--f-display); letter-spacing: -.03em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.chg { text-align: right; display: grid; gap: 3px; justify-items: end; }
+.chip { display: inline-block; padding: 4px 10px; border-radius: 99px; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+.chip.gain { background: var(--accent-soft); color: var(--accent); }
+.chip.loss { background: var(--core); color: var(--core-ink); }
+.chg small { font: 500 10.5px var(--f-mono); color: var(--muted); }
+.stats { grid-column: 1 / -1; font: 500 10.5px var(--f-mono); color: var(--muted); letter-spacing: .02em; }
+
+.sec-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 20px 0 8px; }
+.online { display: inline-flex; align-items: center; gap: 6px; }
+.online i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+/* hub */
+.hub { position: relative; display: grid; grid-template-columns: 1fr 58px 1fr; gap: 6px 4px; padding: 6px 0 0; }
+.hub .col { display: grid; gap: 6px; align-content: start; }
+.core-cell { display: grid; place-items: center; position: relative; z-index: 2; }
+.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+.lines path { fill: none; stroke: var(--line); stroke-width: 1.2; }
+.lines path.on { stroke: var(--accent); stroke-width: 1.8; stroke-dasharray: 4 4; animation: dash .7s linear infinite; }
+.core { position: relative; width: 58px; height: 58px; border-radius: 50%; background: var(--core); color: var(--core-ink); display: grid; place-items: center; box-shadow: 0 0 0 5px var(--surface), 0 10px 22px -8px rgba(58, 15, 51, .6); }
+.core::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; background: conic-gradient(from 0deg, var(--gold) 0 18%, transparent 18% 100%); -webkit-mask: radial-gradient(circle, transparent 60%, #000 62%); mask: radial-gradient(circle, transparent 60%, #000 62%); animation: spin 3.2s linear infinite; }
+.core.busy::before { animation-duration: .9s; }
+.core svg { width: 26px; height: 26px; }
+.acard { position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; padding: 6px 8px; min-height: 42px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--line); transition: background .25s, color .25s, border-color .25s, transform .25s; min-width: 0; }
+.acard .ai { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--accent); }
+.acard .at { min-width: 0; display: grid; }
+.acard b { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.acard span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acard.on { background: var(--core); color: var(--core-ink); border-color: var(--core); transform: scale(1.02); }
+.acard.on .ai { color: var(--core-ink); }
+.acard.on span { color: var(--core-ink); opacity: .85; }
+.acard.on.gold { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.corecap { text-align: center; margin-top: 8px; font: 500 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.corecap b { color: var(--accent); }
+
+/* focus */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px; backdrop-filter: blur(6px); }
+.focus-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.watch { display: inline-flex; align-items: center; gap: 6px; }
+.watch i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: blink 1.2s ease-in-out infinite; }
+.status { font: 700 10px var(--f-mono); letter-spacing: .06em; color: var(--accent); text-align: right; text-transform: uppercase; }
+.focus-r { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; gap: 10px; }
+.tok { display: flex; align-items: center; gap: 8px; }
+.av { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--f-display); background: var(--accent-soft); color: var(--accent); }
+.tok b { font: 700 18px var(--f-display); letter-spacing: -.01em; }
+.px { font: 500 12px var(--f-mono); color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.fr { text-align: right; display: grid; gap: 2px; }
+.fr b { font: 700 16px var(--f-display); font-variant-numeric: tabular-nums; }
+.fr small { font: 500 10.5px var(--f-mono); color: var(--muted); }
+.cv { display: block; width: 100%; height: 124px; margin-top: 8px; }
+.legend { display: flex; justify-content: flex-end; gap: 12px; font: 500 9.5px var(--f-mono); color: var(--muted); }
+
+.tabs { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; margin-top: 10px; scroll-snap-type: x proximity; }
+.tab { flex: 0 0 auto; width: 104px; border: 1.5px solid var(--line); background: var(--surface-2); border-radius: 14px; padding: 7px 9px; text-align: left; scroll-snap-align: start; }
+.tab[aria-pressed="true"] { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 2px var(--accent-soft); }
+.tab .t1 { display: flex; align-items: center; gap: 6px; font: 700 11px var(--f-display); }
+.tab .t1 .av { width: 18px; height: 18px; font-size: 9px; }
+.tab .t2 { font: 500 9.5px var(--f-mono); color: var(--muted); margin-top: 2px; }
+.tab svg { display: block; width: 100%; height: 20px; margin-top: 3px; }
+.tab polyline { fill: none; stroke: var(--accent); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+
+/* grid of lower cards */
+.lower { display: grid; gap: 12px; margin-top: 12px; }
+@media (min-width: 640px) { .lower { grid-template-columns: 1fr 1fr; } .lower .span2 { grid-column: 1 / -1; } }
+.pos { padding: 9px 10px; border-radius: 13px; border: 1.5px solid transparent; transition: border-color .3s, background .3s; }
+.pos + .pos { margin-top: 4px; }
+.pos.done { border-color: var(--accent); background: var(--surface); }
+.pos .r1 { display: flex; align-items: center; gap: 8px; }
+.pos .r1 b { font: 700 14px var(--f-display); flex: 1; }
+.badge { font: 700 9px var(--f-mono); letter-spacing: .08em; padding: 3px 7px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); text-transform: uppercase; }
+.badge.tp { background: var(--accent); color: #fff; }
+.badge.sl { background: var(--core); color: var(--core-ink); }
+.pos .r2 { display: flex; justify-content: space-between; margin: 3px 0 0 32px; font: 500 10.5px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.pos .r2 b { font: 700 13px var(--f-display); }
+.pos .r2 b.g { color: var(--accent); }
+.pos .r2 b.l { color: var(--ink); }
+.track { position: relative; height: 6px; border-radius: 4px; background: var(--accent-soft); margin: 9px 4px 3px 32px; }
+.track .fill { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); }
+.track .fill.neg { background: var(--core); }
+.track .zero { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--muted); opacity: .55; }
+.track .knob { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--surface-solid, #fff); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+:root[data-theme="dark"] .track .knob { background: #2b0a22; }
+.lim { display: flex; justify-content: space-between; margin: 0 4px 0 32px; font: 500 9px var(--f-mono); color: var(--muted); }
+.empty-slot { padding: 14px 10px; border: 1.5px dashed var(--line); border-radius: 13px; color: var(--muted); font: 500 11px var(--f-mono); text-align: center; margin-top: 4px; }
+.bal-h { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; gap: 8px; }
+.bal-h b { font: 700 20px var(--f-display); font-variant-numeric: tabular-nums; }
+.bal-h small { font: 500 10.5px var(--f-mono); color: var(--muted); }
+.feed { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; max-height: 292px; overflow-y: auto; }
+.feed li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 7px 2px; border-top: 1px solid var(--line); }
+.feed li:first-child { border-top: 0; }
+.feed .av { width: 24px; height: 24px; font-size: 10px; }
+.feed .skip .av { background: var(--core); color: var(--core-ink); }
+.feed .t b { display: block; font: 700 12.5px var(--f-display); }
+.feed .t span { display: block; font: 500 10px var(--f-mono); color: var(--muted); }
+.feed .a { font: 700 12.5px var(--f-display); font-variant-numeric: tabular-nums; text-align: right; }
+.feed .gain .a { color: var(--accent); }
+.feed .skip .a { color: var(--muted); font: 500 11px var(--f-mono); }
+.foot { margin-top: 18px; text-align: center; font: 500 10px/1.6 var(--f-mono); letter-spacing: .03em; color: var(--muted); }
+
+.toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translate(-50%, -140%); z-index: 20; display: flex; align-items: center; gap: 12px; min-width: min(340px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 22px; background: var(--core); color: var(--core-ink); box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .5); transition: transform .45s cubic-bezier(.2, .9, .3, 1.2); }
+.toast.show { transform: translate(-50%, 0); }
+.toast .tm { font: 700 28px var(--f-display); margin-left: auto; color: var(--gold); }
+.toast b { display: block; font: 700 13px var(--f-display); }
+.toast span { font: 500 11px var(--f-mono); opacity: .85; }
+.toast svg { width: 26px; height: 26px; flex: none; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes blink { 50% { opacity: .35; } }
+@keyframes dash { to { stroke-dashoffset: -16; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (max-width: 380px) { .acard b { font-size: 8.5px; letter-spacing: .06em; } .acard span { font-size: 10.5px; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="sigil" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="24" cy="24" r="15"/><path d="M24 9v6M24 33v6M9 24h6M33 24h6"/><path d="M17 31l14-14"/><circle cx="24" cy="24" r="3" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 19v-8M12 19V5M19 19v-6"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="10" r="2"/><path d="M17 14c2.5 0 4 1.6 4 4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></symbol>
+    <symbol id="i-pie" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 12V4M12 12l6 4"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 016 0v3"/></symbol>
+  </defs>
+</svg>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><svg><use href="#sigil"/></svg><div><b id="toastT">x2 reached</b><span id="toastS"></span></div><div class="tm" id="toastM">x2</div></div>
+
+<div class="wrap">
+  <section id="intro">
+    <div class="sigil-wrap"><div class="glow"><svg><use href="#sigil"/></svg></div></div>
+    <div class="intro-title">
+      <h1>Ishtiyaq <em>Bot</em></h1>
+      <p>10 agents &rarr; 1 core</p>
+    </div>
+    <ul class="points">
+      <li><span class="ico"><svg><use href="#i-plus"/></svg></span>10 agents scan, check and execute</li>
+      <li><span class="ico"><svg><use href="#i-shield"/></svg></span>Rug Shield + Stop Guard on every trade</li>
+      <li><span class="ico"><svg><use href="#i-clock"/></svg></span>Paper balance: <b id="introAmt">$50</b> &middot; max 3 positions</li>
+    </ul>
+    <button class="start" id="startBtn"><svg viewBox="0 0 24 24"><use href="#i-bolt"/></svg>Start Automation</button>
+    <div class="fine">Synthetic market &middot; paper trading &middot; not financial advice</div>
+  </section>
+
+  <main id="desk" hidden>
+    <div class="top">
+      <h2>Ishtiyaq <em>Bot</em></h2>
+      <div class="sim"><span class="pill-sim"><i></i>SIMULATION</span><small>paper trading &middot; not real returns</small></div>
+    </div>
+    <div class="controls" role="group" aria-label="Simulation controls">
+      <button class="ctl ico" id="playBtn" aria-label="Pause"><svg viewBox="0 0 12 12" id="playIco"><rect x="2" y="1" width="3" height="10"/><rect x="7" y="1" width="3" height="10"/></svg><span id="playTxt">Pause</span></button>
+      <button class="ctl" data-speed="1" aria-pressed="false">1x</button>
+      <button class="ctl" data-speed="5" aria-pressed="true">5x</button>
+      <button class="ctl" data-speed="20" aria-pressed="false">20x</button>
+      <button class="ctl" data-speed="60" aria-pressed="false">60x</button>
+      <button class="ctl" data-start="10" aria-pressed="false">$10</button>
+      <button class="ctl" data-start="50" aria-pressed="true">$50</button>
+      <button class="ctl" data-start="100" aria-pressed="false">$100</button>
+      <button class="ctl" id="edgeBtn" aria-pressed="false" title="On: price moves trend and whale buys hint at direction. Off: no built-in edge.">Edge: off</button>
+      <span class="spacer"></span>
+      <button class="ctl" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="wrow"><button class="wbtn" id="walletBtn" aria-pressed="false"><i></i><span id="walletTxt">Connect Phantom</span></button><p class="wmsg" id="wMsg">Optional. Only your public address is read. This paper bot never signs or sends anything.</p></div>
+
+    <section class="balance" aria-label="Paper balance">
+      <div><div class="lbl">Paper balance &middot; <span id="clk">9:00 AM</span></div><div class="big" id="bal">$50.00</div></div>
+      <div class="chg"><span class="chip gain" id="pnlChip">+$0.00</span><small id="mult">x1.0 from $50</small></div>
+      <div class="stats" id="stats">0 trades</div>
+    </section>
+
+    <div class="sec-h"><span class="lbl">10 agents &rarr; 1 core</span><span class="lbl online"><i></i><span id="onl">10/10 online</span></span></div>
+    <section class="hub" id="hub" aria-label="Agents"></section>
+    <div class="corecap" id="corecap">core &middot; ready</div>
+
+    <section class="card" style="margin-top:16px" aria-label="Focus chart">
+      <div class="focus-h"><span class="lbl watch"><i></i><span>focus &middot; 5m &middot; watching <b id="fSym" style="color:var(--accent)">$KRILL</b></span></span><span class="status" id="fStatus">Scanning</span></div>
+      <div class="focus-r">
+        <div><div class="tok"><span class="av" id="fAv">K</span><b id="fName">$KRILL</b></div><div class="px" id="fPx">0.0001148</div></div>
+        <div class="fr"><b id="fChg">+0.0%</b><small id="fTr">0 trades</small></div>
+      </div>
+      <canvas class="cv" id="candles" aria-label="Candlestick chart of the focus token"></canvas>
+      <div class="legend"><span>&#9675; buy</span><span>&#9679; sell</span></div>
+    </section>
+    <div class="tabs" id="tabs" role="group" aria-label="Watchlist"></div>
+
+    <div class="lower">
+      <section class="card" aria-label="Open positions">
+        <div class="sec-h" style="margin:0 0 6px"><span class="lbl">open positions</span><span class="lbl num" id="posCount">0/3</span></div>
+        <div id="positions"></div>
+      </section>
+      <section class="card" aria-label="Balance chart">
+        <div class="sec-h" style="margin:0"><span class="lbl">balance &middot; since start</span><span class="lbl num" id="balMult">x1.0</span></div>
+        <div class="bal-h"><b id="balDelta">+$0.00</b><small>since start</small></div>
+        <canvas class="cv" id="balChart" style="height:112px" aria-label="Paper balance over time"></canvas>
+      </section>
+      <section class="card span2" aria-label="Live feed">
+        <div class="sec-h" style="margin:0"><span class="lbl">live feed</span><span class="lbl num" id="feedCount">0 bought &middot; 0 closed</span></div>
+        <ul class="feed" id="feed"></ul>
+      </section>
+    </div>
+    <p class="foot"><span id="footTxt">Synthetic market: prices, whales and rugs come from a random model with no built-in edge, so fees (0.3% + $0.03 per trade side) and slippage decide.</span><br>Results can go up or down and say nothing about real trading. <span id="seedTxt"></span></p>
+  </main>
+</div>
+
+<script>
+/* Agent Desk engine: synthetic market + 10 agents. Pure logic, no DOM. */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const SAFE_NAMES = ['CORALO', 'KRILL', 'NARWO', 'ORCAI', 'SHRIMPY', 'TIDAL', 'MANTA', 'KELPY', 'PEARL', 'WAVEY',
+  'LOBSTR', 'SQUIDLY', 'ANCHOR', 'REEFER', 'BRINY', 'GULPER', 'URCHIN', 'SEAHRS', 'BARNCL', 'PLANKT', 'DRIFTR', 'SHOALY'];
+const RISKY_NAMES = ['HONEYX', 'RUGGLE', 'JELLYF', 'LUREUP', 'SKATO', 'MOLLUX', 'PUFFYN', 'GLUBX', 'TRAPZ', 'SINKR'];
+const MULTS = [2, 5, 10, 25, 50, 100];
+
+function createEngine(seed, userCfg) {
+  const cfg = Object.assign({
+    start: 50, maxPos: 3, fee: 0.003, fixedFee: 0.03, slipMin: 0.001, slipMax: 0.006,
+    candleTicks: 5, startMinute: 9 * 60, cooldown: 3, minTrade: 1, watch: 5, edge: false
+  }, userCfg || {});
+  const rnd = mulberry32(seed >>> 0);
+  const rr = (a, b) => a + (b - a) * rnd();
+  const ri = (a, b) => Math.floor(rr(a, b + 1));
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const randn = () => { let u = 0; while (u === 0) u = rnd(); const v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+
+  const S = {
+    cfg, seed, tick: 0, cash: cfg.start, tokens: [], positions: [], recentClosed: [], closed: [], feed: [],
+    equity: [cfg.start], marks: [], hit: {}, dd50: false, halted: false, focus: null, lastCore: 'ready',
+    cooldownUntil: 0, nextPair: 30, agents: {}, lastPair: null, lastBlock: null, lastSize: null, lastExec: null,
+    stats: { wins: 0, losses: 0, fees: 0, buys: 0, peak: cfg.start, maxDD: 0 }, events: [], pid: 0
+  };
+  const listeners = [];
+  const used = new Set();
+
+  function clock(tick) {
+    const m = (cfg.startMinute + (tick == null ? S.tick : tick)) % 1440;
+    const h = Math.floor(m / 60), mm = m % 60;
+    return ((h % 12) || 12) + ':' + String(mm).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM');
+  }
+
+  function emit(agent, text, extra) {
+    S.agents[agent] = Object.assign(S.agents[agent] || {}, { text, fired: S.tick });
+    const ev = Object.assign({ agent, text, tick: S.tick }, extra || {});
+    S.events.push(ev);
+    listeners.forEach((f) => f(ev));
+  }
+  function addFeed(type, sym, text, sub, amt, cls) {
+    S.feed.unshift({ type, sym, text, sub: sub + ' \u00b7 ' + clock(), amt, cls, tick: S.tick });
+    if (S.feed.length > 40) S.feed.pop();
+  }
+
+  function freshName(risky) {
+    const pool = (risky ? RISKY_NAMES : SAFE_NAMES).filter((n) => !used.has(n));
+    const n = pool.length ? pick(pool) : (risky ? 'RUG' : 'MEME') + ri(10, 99);
+    used.add(n);
+    return n;
+  }
+
+  function makeToken(sym, risky) {
+    const price = Math.exp(rr(Math.log(0.00004), Math.log(0.004)));
+    const tk = {
+      sym, price, open: price, vol: rr(0.004, 0.011), burst: 0, burstMag: 0, volMult: 1, whaleBias: false,
+      volBase: rr(800, 6000), volume: 1, volHist: [], volRatio: 1, whales: 0, holders: ri(150, 900), holdersHist: [],
+      liq: rr(22000, 90000), dev: rr(2, 18), honeypot: false, risky: !!risky, rugAt: null, rugged: false,
+      age: 0, hist: [price], candles: [], cur: null, trades: 0, pnl: 0, ema: price, lastLoss: -999,
+      blockLogged: false, shield: null, born: S.tick, marks: []
+    };
+    if (risky) {
+      tk.dev = rr(26, 60);
+      tk.honeypot = rnd() < 0.45;
+      tk.honeypotSeen = rnd() < 0.9;
+      if (rnd() < 0.5) tk.liq = rr(5000, 14000);
+      tk.rugAt = S.tick + ri(30, 200);
+    }
+    return tk;
+  }
+
+  function init() {
+    for (let i = 0; i < cfg.watch; i++) S.tokens.push(makeToken(i < SAFE_NAMES.length ? (used.add(SAFE_NAMES[i]), SAFE_NAMES[i]) : freshName(false), false));
+    // warm-up so charts have history
+    for (let i = 0; i < 60; i++) for (const tk of S.tokens) updateToken(tk, true);
+    S.focus = S.tokens[0].sym;
+    S.tick = 0;
+    for (const tk of S.tokens) { tk.age = 20; tk.born = 0; }
+  }
+
+  function updateToken(tk, warm) {
+    tk.age++;
+    if (tk.burst <= 0 && rnd() < 0.012) {
+      const up = rnd() < (tk.risky ? 0.78 : 0.5);
+      tk.burst = ri(4, 12); tk.burstTotal = tk.burst;
+      tk.burstMag = (up ? 1 : -1) * rr(0.004, 0.014);
+      tk.volMult = rr(3, 8);
+      const pu = cfg.edge ? 0.6 : 0.5, pd = cfg.edge ? 0.35 : 0.5;
+      tk.whaleBias = rnd() < (up ? pu : pd) || (tk.risky && up && rnd() < 0.7);
+    }
+    let mu = 0, bursting = false;
+    if (tk.burst > 0) {
+      // edge on: the move trends for the whole burst. edge off: the whole move lands as one jump, so there is nothing to follow.
+      mu = cfg.edge ? tk.burstMag : (tk.burst === tk.burstTotal ? tk.burstMag * tk.burstTotal : 0);
+      tk.burst--; bursting = true;
+    }
+    let r = mu + tk.vol * randn();
+    if (!warm) {
+      if (tk.rugAt !== null && S.tick >= tk.rugAt) {
+        r += Math.log(rr(0.04, 0.25)); tk.rugAt = null; tk.rugged = true;
+      } else if (!tk.risky && rnd() < 0.0008) r += Math.log(rr(0.45, 0.7));
+      else if (rnd() < 0.0008) r += Math.log(rr(1.45, 2.2));
+    }
+    tk.price = Math.max(1e-9, tk.price * Math.exp(r - 0.5 * tk.vol * tk.vol));
+    // volume, whales, holders
+    tk.volume = tk.volBase * (1 + 0.3 * Math.abs(randn())) * (bursting ? tk.volMult : 1);
+    const avg = tk.volHist.length ? tk.volHist.reduce((a, b) => a + b, 0) / tk.volHist.length : tk.volume;
+    tk.volRatio = tk.volume / avg;
+    tk.volHist.push(tk.volume); if (tk.volHist.length > 20) tk.volHist.shift();
+    if (bursting) tk.whales = tk.whaleBias ? ri(2, 6) : ri(0, 2);
+    else tk.whales = rnd() < 0.04 ? ri(1, 3) : 0;
+    let dh = ri(-3, 8);
+    if (bursting) dh += tk.burstMag > 0 ? ri(5, 30) : -ri(5, 20);
+    tk.holders = Math.max(20, tk.holders + dh);
+    tk.holdersHist.push(tk.holders); if (tk.holdersHist.length > 8) tk.holdersHist.shift();
+    tk.ema += (tk.price - tk.ema) * (2 / 9);
+    tk.hist.push(tk.price); if (tk.hist.length > 90) tk.hist.shift();
+    // candles
+    if (!tk.cur) tk.cur = { o: tk.price, h: tk.price, l: tk.price, c: tk.price, n: 0, i: Math.floor(S.tick / cfg.candleTicks) };
+    const c = tk.cur;
+    c.h = Math.max(c.h, tk.price); c.l = Math.min(c.l, tk.price); c.c = tk.price; c.n++;
+    if (c.n >= cfg.candleTicks) { tk.candles.push(c); if (tk.candles.length > 80) tk.candles.shift(); tk.cur = null; }
+  }
+
+  const held = (sym) => S.positions.some((p) => p.sym === sym);
+  const slipFor = (tk) => rr(cfg.slipMin, cfg.slipMax) * Math.min(2, Math.max(0.7, 30000 / tk.liq));
+  const value = (p) => (p.tk.rugged && p.tk.honeypot ? 0 : p.qty * p.tk.price);
+  const equity = () => S.cash + S.positions.reduce((a, p) => a + value(p), 0);
+
+  function shieldCheck(tk) {
+    if (tk.shield) return tk.shield;
+    let res = { ok: true };
+    if (tk.honeypot && tk.honeypotSeen) res = { ok: false, reason: 'honeypot check failed' };
+    else if (tk.dev > 30) res = { ok: false, reason: 'dev holds ' + Math.round(tk.dev) + '%' };
+    else if (tk.liq < 15000) res = { ok: false, reason: 'liquidity under $15k' };
+    tk.shield = res;
+    return res;
+  }
+
+  function entryOk(tk) {
+    const h = tk.hist, n = h.length;
+    if (n < 6) return false;
+    const ret3 = tk.price / h[n - 4] - 1;
+    return tk.price > tk.ema && ret3 > 0.004 && ret3 < 0.07 && S.tick - tk.lastLoss > 15;
+  }
+
+  function closePosition(p, kind, why) {
+    const tk = p.tk;
+    let proceeds = 0;
+    if (!(tk.rugged && tk.honeypot)) {
+      const gross = p.qty * tk.price * (1 - slipFor(tk));
+      const fee = Math.min(gross, gross * cfg.fee + cfg.fixedFee);
+      proceeds = gross - fee; S.stats.fees += fee;
+    }
+    S.cash += proceeds;
+    const pnl = proceeds - p.cost, pct = pnl / p.cost;
+    S.positions.splice(S.positions.indexOf(p), 1);
+    const rec = { sym: p.sym, pnl, pct, kind, why, tick: S.tick, cost: p.cost, proceeds };
+    S.recentClosed.unshift(rec); if (S.recentClosed.length > 4) S.recentClosed.pop();
+    S.closed.push(rec);
+    tk.trades++; tk.pnl += pnl;
+    if (pnl > 0) S.stats.wins++; else { S.stats.losses++; tk.lastLoss = S.tick; }
+    tk.marks.push({ ci: Math.floor(S.tick / cfg.candleTicks), price: tk.price, type: 'sell' });
+    S.cooldownUntil = S.tick + cfg.cooldown;
+    const sgn = pct >= 0 ? '+' : '\u2212';
+    const pctTxt = sgn + Math.abs(pct * 100).toFixed(0) + '%';
+    addFeed('sell', p.sym, 'Sold $' + p.sym, why + ' ' + pctTxt, (pnl >= 0 ? '+$' : '\u2212$') + Math.abs(pnl).toFixed(2), pnl >= 0 ? 'gain' : 'loss');
+    S.lastCore = 'sold $' + p.sym + ' ' + pctTxt;
+    if (kind === 'tp') emit('takeProfit', 'TP hit $' + p.sym + ' ' + pctTxt, { sym: p.sym });
+    else emit('stopGuard', (kind === 'trap' ? 'exit blocked $' : 'stop $') + p.sym + ' ' + pctTxt, { sym: p.sym });
+    emit('executor', '$' + p.sym + ' \u00b7 ' + ri(120, 320) + 'ms', { sym: p.sym });
+    S.focus = p.sym;
+  }
+
+  function managePositions() {
+    for (const p of S.positions.slice()) {
+      const tk = p.tk;
+      if (tk.rugged && tk.honeypot) { closePosition(p, 'trap', 'honeypot, exit blocked'); continue; }
+      const pct = tk.price / p.entry - 1;
+      if (!p.trailed && pct >= p.tp * 0.6) {
+        p.trailed = true; p.stopPrice = p.entry * 1.01;
+        emit('stopGuard', '$' + p.sym + ' stop to breakeven', { sym: p.sym });
+      }
+      if (tk.price <= p.stopPrice) closePosition(p, 'sl', p.trailed ? 'trailing stop' : 'stop guard');
+      else if (tk.price >= p.tpPrice) closePosition(p, 'tp', 'take profit');
+    }
+  }
+
+  function maybeSpawnPair() {
+    if (S.tick < S.nextPair) return;
+    S.nextPair = S.tick + ri(25, 60);
+    const idle = S.tokens.filter((t) => !held(t.sym)).sort((a, b) => a.born - b.born);
+    if (!idle.length) return;
+    const old = idle[0];
+    const risky = rnd() < 0.35;
+    const tk = makeToken(freshName(risky), risky);
+    S.tokens[S.tokens.indexOf(old)] = tk;
+    used.delete(old.sym);
+    for (let i = 0; i < 12; i++) updateToken(tk, true);
+    tk.age = 6;
+    S.lastPair = { sym: tk.sym, tick: S.tick };
+    emit('newPairs', 'spotted $' + tk.sym, { sym: tk.sym });
+    if (S.focus === old.sym) S.focus = tk.sym;
+  }
+
+  function scanAndEnter() {
+    if (S.positions.length >= cfg.maxPos || S.tick < S.cooldownUntil) return;
+    const cands = S.tokens.filter((t) => !held(t.sym) && !t.rugged && t.age >= 8).sort((a, b) => b.volRatio - a.volRatio);
+    const tk = cands[0];
+    if (!tk || tk.volRatio < 3) return;
+    emit('volSpike', '$' + tk.sym + ' vol x' + Math.round(tk.volRatio), { sym: tk.sym });
+    if (tk.whales < 3) return;
+    emit('whaleTracker', tk.whales + ' whales buying', { sym: tk.sym });
+    const hh = tk.holdersHist;
+    if (!(tk.holders >= 200 && hh.length >= 5 && tk.holders - hh[hh.length - 5] > 0)) return;
+    emit('holderCheck', 'holders ' + tk.holders, { sym: tk.sym });
+    if (!entryOk(tk)) return;
+    emit('entryTimer', 'entry $' + tk.sym + ' now', { sym: tk.sym });
+    const sh = shieldCheck(tk);
+    if (!sh.ok) {
+      if (!tk.blockLogged) {
+        tk.blockLogged = true;
+        emit('rugShield', 'BLOCK $' + tk.sym, { sym: tk.sym });
+        addFeed('block', tk.sym, 'Blocked $' + tk.sym, sh.reason, 'skipped', 'skip');
+        S.lastCore = 'blocked $' + tk.sym;
+        S.focus = tk.sym;
+      }
+      return;
+    }
+    emit('rugShield', '$' + tk.sym + ' clean', { sym: tk.sym });
+    const eq = equity();
+    const frac = Math.min(0.33, Math.max(0.2, 0.2 + 0.03 * (tk.whales - 3) + 0.01 * Math.min(tk.volRatio - 3, 5)));
+    const spend = Math.min(S.cash * 0.995, eq * frac);
+    if (spend < cfg.minTrade) return;
+    emit('sizer', Math.round((spend / eq) * 100) + '% of wallet', { sym: tk.sym });
+    // execute
+    const ms = ri(120, 320);
+    const fill = tk.price * (1 + slipFor(tk));
+    const fee = spend * cfg.fee + cfg.fixedFee;
+    S.cash -= spend; S.stats.fees += fee; S.stats.buys++;
+    const sl = tk.volRatio >= 6 ? 0.15 : 0.12;
+    const tp = Math.min(0.30, 0.24 + 0.02 * (tk.whales - 3) + 0.01 * Math.min(tk.volRatio, 10));
+    const p = {
+      id: ++S.pid, sym: tk.sym, tk, entry: fill, qty: (spend - fee) / fill, cost: spend, tp, sl,
+      stopPrice: fill * (1 - sl), tpPrice: fill * (1 + tp), trailed: false, tick: S.tick
+    };
+    S.positions.push(p);
+    tk.marks.push({ ci: Math.floor(S.tick / cfg.candleTicks), price: tk.price, type: 'buy' });
+    emit('executor', '$' + tk.sym + ' \u00b7 ' + ms + 'ms', { sym: tk.sym });
+    emit('takeProfit', 'target $' + tk.sym + ' +' + Math.round(tp * 100) + '%', { sym: tk.sym, quiet: true });
+    emit('stopGuard', 'guarding $' + tk.sym + ' \u2212' + Math.round(sl * 100) + '%', { sym: tk.sym, quiet: true });
+    addFeed('buy', tk.sym, 'Bought $' + tk.sym, 'checks 4/4 \u00b7 SL \u2212' + Math.round(sl * 100) + '%', '$' + spend.toFixed(2), 'buy');
+    S.lastCore = 'bought $' + tk.sym;
+    S.focus = tk.sym;
+  }
+
+  function idleText() {
+    const A = S.agents, t = S.tick;
+    const idle = (k, txt) => { if (!A[k]) A[k] = {}; if (A[k].fired === undefined || t - A[k].fired > 14) A[k].text = txt; };
+    idle('newPairs', 'scanning');
+    idle('volSpike', 'no spikes');
+    idle('whaleTracker', 'watching');
+    idle('holderCheck', 'holders');
+    idle('entryTimer', 'waiting');
+    idle('rugShield', 'scanning');
+    idle('sizer', '20\u201333% each');
+    idle('executor', 'standing by');
+    idle('takeProfit', 'watching');
+    idle('stopGuard', 'guarding');
+  }
+
+  function chooseFocus() {
+    if (S.tick % 10 !== 0) return;
+    if (S.positions.length && rnd() < 0.5) { S.focus = pick(S.positions).sym; return; }
+    const best = S.tokens.slice().sort((a, b) => (b.volRatio + b.whales) - (a.volRatio + a.whales))[0];
+    S.focus = best.sym;
+  }
+
+  function recordEquity() {
+    const eq = equity();
+    S.equity.push(eq);
+    const st = S.stats;
+    if (eq > st.peak) st.peak = eq;
+    st.maxDD = Math.max(st.maxDD, 1 - eq / st.peak);
+    for (const m of MULTS) {
+      if (!S.hit[m] && eq >= cfg.start * m) {
+        S.hit[m] = true; S.marks.push({ tick: S.tick, label: 'x' + m, eq });
+        emit('core', 'x' + m + ' reached', { milestone: 'x' + m, eq });
+      }
+    }
+    if (!S.dd50 && eq <= cfg.start * 0.5) {
+      S.dd50 = true; S.marks.push({ tick: S.tick, label: '\u221250%', eq });
+      emit('core', '\u221250% reached', { milestone: '\u221250%', eq, down: true });
+    }
+    if (!S.positions.length && eq < cfg.start * 0.02) { S.halted = true; emit('core', 'balance depleted', { milestone: 'depleted', eq, down: true }); }
+  }
+
+  function step() {
+    if (S.halted) return;
+    S.tick++;
+    S.events = [];
+    for (const tk of S.tokens) updateToken(tk);
+    managePositions();
+    maybeSpawnPair();
+    scanAndEnter();
+    idleText();
+    recordEquity();
+    chooseFocus();
+  }
+
+  init();
+  idleText();
+  return { state: S, step, on: (f) => listeners.push(f), equity, value, clock, tokenBySym: (s) => S.tokens.find((t) => t.sym === s) };
+}
+
+if (typeof module !== 'undefined') module.exports = { createEngine, mulberry32 };
+
+</script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const AGENTS = [
+    ['newPairs', 'New pairs', 'i-plus', 'L'], ['volSpike', 'Volume spike', 'i-bars', 'L'], ['whaleTracker', 'Whale tracker', 'i-wave', 'L'],
+    ['holderCheck', 'Holder check', 'i-users', 'L'], ['entryTimer', 'Entry timer', 'i-clock', 'L'],
+    ['rugShield', 'Rug shield', 'i-shield', 'R'], ['sizer', 'Sizer', 'i-pie', 'R'], ['executor', 'Executor', 'i-bolt', 'R'],
+    ['takeProfit', 'Take profit', 'i-target', 'R'], ['stopGuard', 'Stop guard', 'i-lock', 'R']
+  ];
+  let startAmt = 50, edgeOn = false, eng = null, speed = 5, paused = false, pinned = null, acc = 0, last = 0, lastRender = 0, resetArm = 0;
+  const hot = {};
+  let seq = 0;
+
+  const money = (n, sign) => (sign ? (n >= 0 ? '+' : '\u2212') : (n < 0 ? '\u2212' : '')) + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pxf = (p) => p.toFixed(p < 0.01 ? 7 : 4);
+  const cssv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  /* hub */
+  function buildHub() {
+    const hub = $('hub');
+    const mk = (side) => '<div class="col">' + AGENTS.filter((a) => a[3] === side).map((a) =>
+      '<div class="acard' + (a[0] === 'takeProfit' || a[0] === 'executor' ? ' gold' : '') + '" id="ag-' + a[0] + '"><span class="ai"><svg><use href="#' + a[2] + '"/></svg></span><span class="at"><b>' + a[1] + '</b><span id="agt-' + a[0] + '"></span></span></div>').join('') + '</div>';
+    hub.innerHTML = '<svg class="lines" id="lines" aria-hidden="true"></svg>' + mk('L') + '<div class="core-cell"><div class="core" id="core"><svg><use href="#sigil"/></svg></div></div>' + mk('R');
+    drawLines();
+  }
+  function drawLines() {
+    const hub = $('hub'), svg = $('lines'), core = $('core'); if (!core) return;
+    const hr = hub.getBoundingClientRect(), cr = core.getBoundingClientRect();
+    const cx = cr.left + cr.width / 2 - hr.left, cy = cr.top + cr.height / 2 - hr.top;
+    svg.setAttribute('viewBox', '0 0 ' + hr.width + ' ' + hr.height);
+    svg.innerHTML = AGENTS.map((a) => {
+      const el = $('ag-' + a[0]).getBoundingClientRect();
+      const y = el.top + el.height / 2 - hr.top, x = a[3] === 'L' ? el.right - hr.left : el.left - hr.left;
+      const mx = (x + cx) / 2;
+      return '<path id="ln-' + a[0] + '" d="M' + x + ' ' + y + ' C' + mx + ' ' + y + ' ' + mx + ' ' + cy + ' ' + cx + ' ' + cy + '"/>';
+    }).join('');
+  }
+  function renderHub() {
+    const now = performance.now(), A = eng.state.agents; let on = 0;
+    for (const a of AGENTS) {
+      const k = a[0], el = $('ag-' + k), ln = $('ln-' + k);
+      const isOn = (hot[k] || 0) > now; if (isOn) on++;
+      el.classList.toggle('on', isOn); if (ln) ln.classList.toggle('on', isOn);
+      $('agt-' + k).textContent = (A[k] && A[k].text) || '';
+    }
+    $('core').classList.toggle('busy', on > 0);
+    $('corecap').innerHTML = 'core &middot; <b>' + eng.state.lastCore + '</b>';
+  }
+
+  /* canvases */
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c, w, h };
+  }
+  function drawCandles(tk) {
+    const { c, w, h } = sizeCanvas($('candles')); if (!w) return;
+    const accent = cssv('--accent'), ink = cssv('--ink'), line = cssv('--line'), bg = cssv('--bg');
+    const cw = 5, gap = 4, n = Math.max(8, Math.floor((w - 4) / (cw + gap)));
+    const cs = tk.candles.slice(-(n - 1)); if (tk.cur) cs.push(tk.cur);
+    if (!cs.length) return;
+    let hi = -Infinity, lo = Infinity; cs.forEach((k) => { hi = Math.max(hi, k.h); lo = Math.min(lo, k.l); });
+    const pad = (hi - lo) * 0.1 || hi * 0.01; hi += pad; lo -= pad;
+    const top = 6, bot = h - 16, Y = (p) => bot - ((p - lo) / (hi - lo)) * (bot - top);
+    c.strokeStyle = line; c.lineWidth = 1; c.setLineDash([2, 4]); c.beginPath(); c.moveTo(0, bot + 6.5); c.lineTo(w, bot + 6.5); c.stroke(); c.setLineDash([]);
+    const x0 = w - cs.length * (cw + gap) + gap / 2;
+    const idx = {};
+    cs.forEach((k, i) => {
+      const x = x0 + i * (cw + gap) + cw / 2; idx[k.i] = x;
+      const up = k.c >= k.o, col = up ? accent : ink;
+      c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(x, Y(k.h)); c.lineTo(x, Y(k.l)); c.stroke();
+      const yo = Y(k.o), yc = Y(k.c); c.fillRect(x - cw / 2, Math.min(yo, yc), cw, Math.max(1.5, Math.abs(yo - yc)));
+    });
+    tk.marks.forEach((m) => {
+      const x = idx[m.ci]; if (x === undefined) return;
+      c.beginPath(); c.arc(x, Y(m.price), 4.2, 0, 7); c.lineWidth = 1.8;
+      if (m.type === 'buy') { c.fillStyle = bg; c.strokeStyle = accent; c.fill(); c.stroke(); } else { c.fillStyle = ink; c.fill(); }
+    });
+  }
+  function drawBalance() {
+    const S = eng.state, { c, w, h } = sizeCanvas($('balChart')); if (!w) return;
+    const accent = cssv('--accent'), ink = cssv('--ink'), line = cssv('--line'), muted = cssv('--muted'), core = cssv('--core'), coreInk = cssv('--core-ink');
+    const eq = S.equity, n = eq.length, start = S.cfg.start;
+    let lo = Math.min(start, ...eq), hi = Math.max(start, ...eq); const pd = (hi - lo) * 0.12 || start * 0.05; lo -= pd; hi += pd;
+    const L = 4, R = w - 44, T = 14, B = h - 16, X = (i) => L + (i / Math.max(1, n - 1)) * (R - L), Y = (v) => B - ((v - lo) / (hi - lo)) * (B - T);
+    c.font = '500 9px ' + cssv('--f-mono'); c.textBaseline = 'middle';
+    c.strokeStyle = line; c.lineWidth = 1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(L, Y(start)); c.lineTo(R, Y(start)); c.stroke(); c.setLineDash([]);
+    c.fillStyle = muted; c.textAlign = 'left';
+    c.fillText('$' + start.toFixed(start < 50 ? 2 : 0), R + 6, Y(start));
+    const mx = Math.max(...eq), mn = Math.min(...eq);
+    if (Math.abs(Y(mx) - Y(start)) > 12) c.fillText('$' + mx.toFixed(start < 50 ? 2 : 0), R + 6, Y(mx));
+    if (Math.abs(Y(mn) - Y(start)) > 12) c.fillText('$' + mn.toFixed(start < 50 ? 2 : 0), R + 6, Y(mn));
+    const stride = Math.max(1, Math.floor(n / 360));
+    const path = () => { c.beginPath(); for (let i = 0; i < n; i += stride) { i === 0 ? c.moveTo(X(i), Y(eq[i])) : c.lineTo(X(i), Y(eq[i])); } c.lineTo(X(n - 1), Y(eq[n - 1])); };
+    path(); c.lineTo(X(n - 1), B); c.lineTo(X(0), B); c.closePath();
+    const g = c.createLinearGradient(0, T, 0, B); g.addColorStop(0, accent + '55'); g.addColorStop(1, accent + '00'); c.fillStyle = g; c.fill();
+    path(); c.strokeStyle = accent; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+    S.marks.slice(-5).forEach((m) => {
+      const x = Math.min(R - 14, Math.max(L + 14, X(m.tick))), y = Y(m.eq);
+      c.beginPath(); c.arc(X(m.tick), y, 3, 0, 7); c.fillStyle = core; c.fill();
+      c.fillStyle = core; const tw = c.measureText(m.label).width + 10; c.beginPath(); c.roundRect(x - tw / 2, y - 22, tw, 14, 7); c.fill();
+      c.fillStyle = coreInk; c.textAlign = 'center'; c.fillText(m.label, x, y - 15);
+    });
+    c.beginPath(); c.arc(X(n - 1), Y(eq[n - 1]), 4, 0, 7); c.fillStyle = accent; c.fill(); c.lineWidth = 2; c.strokeStyle = cssv('--bg'); c.stroke();
+    c.fillStyle = muted; c.textAlign = 'left'; c.fillText(eng.clock(0), L, h - 5);
+    c.textAlign = 'right'; c.fillText(eng.clock(), R, h - 5);
+  }
+
+  /* panels */
+  function spark(tk) {
+    const h = tk.hist.slice(-40), lo = Math.min(...h), hi = Math.max(...h), r = hi - lo || 1;
+    return '<svg viewBox="0 0 100 20" preserveAspectRatio="none"><polyline points="' + h.map((v, i) => (i / (h.length - 1) * 100).toFixed(1) + ',' + (18 - (v - lo) / r * 16).toFixed(1)).join(' ') + '"/></svg>';
+  }
+  function renderTabs(fs) {
+    $('tabs').innerHTML = eng.state.tokens.map((t) =>
+      '<button class="tab" data-sym="' + t.sym + '" aria-pressed="' + (t.sym === fs ? 'true' : 'false') + '"><span class="t1"><span class="av">' + t.sym[0] + '</span>$' + t.sym + '</span><span class="t2">' + t.trades + ' trade' + (t.trades === 1 ? '' : 's') + '</span>' + spark(t) + '</button>').join('');
+  }
+  function renderPositions() {
+    const S = eng.state; let html = '', rows = 0;
+    S.positions.forEach((p) => {
+      const v = eng.value(p), pnl = v - p.cost, pct = p.tk.price / p.entry - 1;
+      const lo = -(p.trailed ? -0.01 : p.sl), hi = p.tp, span = hi - lo;
+      const f0 = (0 - lo) / span, fc = Math.max(0, Math.min(1, (pct - lo) / span));
+      const L = Math.min(f0, fc) * 100, W = Math.abs(fc - f0) * 100;
+      html += '<div class="pos"><div class="r1"><span class="av">' + p.sym[0] + '</span><b>$' + p.sym + '</b><span class="badge">Holding</span></div>' +
+        '<div class="r2"><span>' + money(p.cost) + ' \u2192 ' + money(v) + '</span><b class="' + (pnl >= 0 ? 'g' : 'l') + '">' + money(pnl, true) + '</b></div>' +
+        '<div class="track"><i class="fill' + (pct < 0 ? ' neg' : '') + '" style="left:' + L + '%;width:' + W + '%"></i><i class="zero" style="left:' + f0 * 100 + '%"></i><i class="knob" style="left:' + fc * 100 + '%"></i></div>' +
+        '<div class="lim"><span>' + (p.trailed ? 'SL +1%' : 'SL \u2212' + Math.round(p.sl * 100) + '%') + '</span><span>TP +' + Math.round(p.tp * 100) + '%</span></div></div>';
+      rows++;
+    });
+    const fresh = S.recentClosed.filter((r) => S.tick - r.tick <= 12).slice(0, 2);
+    fresh.forEach((r) => {
+      const label = r.kind === 'tp' ? 'Take profit' : r.kind === 'trap' ? 'Trapped' : 'Stopped';
+      html += '<div class="pos done"><div class="r1"><span class="av">' + r.sym[0] + '</span><b>$' + r.sym + '</b><span class="badge ' + (r.kind === 'tp' ? 'tp' : 'sl') + '">' + label + '</span></div>' +
+        '<div class="r2"><span>' + money(r.cost) + ' \u2192 ' + money(r.proceeds) + '</span><b class="' + (r.pnl >= 0 ? 'g' : 'l') + '">' + money(r.pnl, true) + '</b></div></div>';
+      rows++;
+    });
+    for (let i = rows; i < S.cfg.maxPos; i++) html += '<div class="empty-slot">Slot free &middot; waiting for a signal</div>';
+    $('positions').innerHTML = html; $('posCount').textContent = S.positions.length + '/' + S.cfg.maxPos;
+  }
+  function renderFeed() {
+    const S = eng.state;
+    $('feed').innerHTML = S.feed.length ? S.feed.map((f) =>
+      '<li class="' + f.cls + '"><span class="av">' + f.sym[0] + '</span><span class="t"><b>' + f.text + '</b><span>' + f.sub + '</span></span><span class="a">' + f.amt + '</span></li>').join('')
+      : '<li><span></span><span class="t"><b>No trades yet</b><span>Agents are scanning for a signal</span></span><span></span></li>';
+    const b = S.stats.buys, cl = S.closed.length;
+    $('feedCount').textContent = b + ' bought \u00b7 ' + cl + ' closed';
+  }
+  function statusFor(tk) {
+    const S = eng.state, ev = S.events.slice().reverse().find((e) => e.sym === tk.sym && !e.quiet);
+    const rec = [...S.feed].find((f) => f.sym === tk.sym && S.tick - f.tick < 14);
+    if (rec) return rec.type === 'buy' ? 'Entry found' : rec.type === 'block' ? 'Blocked' : rec.cls === 'gain' ? 'TP hit' : 'Stopped out';
+    if (ev) return { volSpike: 'Volume spike', whaleTracker: 'Whale activity', holderCheck: 'Holders verified', entryTimer: 'Entry found', newPairs: 'New pair' }[ev.agent] || 'Watching';
+    return S.lastPair && S.tick - S.lastPair.tick < 10 ? 'Scanning new pairs' : 'Watching';
+  }
+  function render() {
+    const S = eng.state, eq = eng.equity(), start = S.cfg.start, pnl = eq - start;
+    $('bal').textContent = money(eq); $('clk').textContent = eng.clock();
+    const chip = $('pnlChip'); chip.textContent = money(pnl, true); chip.className = 'chip ' + (pnl >= 0 ? 'gain' : 'loss');
+    $('mult').textContent = 'x' + (eq / start).toFixed(2) + ' from $' + start;
+    const nT = S.closed.length;
+    $('stats').textContent = nT + ' trade' + (nT === 1 ? '' : 's') + ' \u00b7 ' + S.stats.wins + 'W/' + S.stats.losses + 'L \u00b7 fees ' + money(S.stats.fees) + ' \u00b7 max drawdown \u2212' + (S.stats.maxDD * 100).toFixed(1) + '%' + (S.halted ? ' \u00b7 stopped' : '');
+    renderHub();
+    const fs = pinned || S.focus, tk = eng.tokenBySym(fs) || S.tokens[0];
+    $('fSym').textContent = '$' + tk.sym; $('fName').textContent = '$' + tk.sym; $('fAv').textContent = tk.sym[0]; $('fPx').textContent = pxf(tk.price);
+    const h = tk.hist, ref = h[Math.max(0, h.length - 30)], ch = (tk.price / ref - 1) * 100;
+    $('fChg').textContent = (ch >= 0 ? '+' : '\u2212') + Math.abs(ch).toFixed(1) + '%';
+    $('fTr').textContent = tk.trades + ' trade' + (tk.trades === 1 ? '' : 's') + ' \u00b7 ' + money(tk.pnl, true);
+    $('fStatus').textContent = statusFor(tk);
+    drawCandles(tk); renderTabs(tk.sym); renderPositions(); renderFeed();
+    $('balMult').textContent = 'x' + (eq / start).toFixed(1); $('balDelta').textContent = money(pnl, true); drawBalance();
+  }
+
+  /* toast */
+  let tT = 0;
+  function toast(ev) {
+    $('toastT').textContent = ev.milestone === 'depleted' ? 'Balance depleted' : ev.down ? 'Drawdown reached' : ev.milestone + ' reached';
+    $('toastS').textContent = 'paper balance ' + money(ev.eq); $('toastM').textContent = ev.milestone === 'depleted' ? '!' : ev.milestone;
+    $('toast').classList.add('show'); clearTimeout(tT); tT = setTimeout(() => $('toast').classList.remove('show'), 3200);
+  }
+
+  /* loop */
+  function newRun() {
+    seq = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+    eng = createEngine(seq, { edge: edgeOn, start: startAmt, minTrade: startAmt * 0.02 });
+    eng.on((ev) => {
+      if (ev.milestone) { toast(ev); return; }
+      hot[ev.agent] = performance.now() + Math.max(220, Math.min(2500, 7500 / speed)) * (ev.quiet ? 0.5 : 1);
+    });
+    pinned = null; acc = 0; $('seedTxt').textContent = 'Run #' + (seq % 100000);
+    render();
+  }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (!eng || $('desk').hidden) { last = t; return; }
+    const dt = Math.min(250, t - last); last = t;
+    if (!paused && !eng.state.halted) {
+      acc += dt;
+      const tickMs = 600 / speed; let guard = 0;
+      while (acc >= tickMs && guard++ < 40) { eng.step(); acc -= tickMs; }
+      if (guard >= 40) acc = 0;
+    }
+    if (t - lastRender > 110) { lastRender = t; render(); }
+  }
+
+  /* events */
+  $('startBtn').addEventListener('click', () => {
+    $('intro').hidden = true; $('desk').hidden = false; window.scrollTo(0, 0);
+    buildHub(); newRun(); drawLines();
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(drawLines).observe($('hub'));
+  });
+  $('playBtn').addEventListener('click', () => {
+    paused = !paused; $('playTxt').textContent = paused ? 'Resume' : 'Pause';
+    $('playIco').innerHTML = paused ? '<path d="M2 1l9 5-9 5z"/>' : '<rect x="2" y="1" width="3" height="10"/><rect x="7" y="1" width="3" height="10"/>';
+  });
+  document.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => {
+    startAmt = +b.dataset.start;
+    document.querySelectorAll('[data-start]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    $('introAmt').textContent = '$' + startAmt; newRun();
+  }));
+  document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => {
+    speed = +b.dataset.speed; document.querySelectorAll('[data-speed]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  }));
+  $('resetBtn').addEventListener('click', () => {
+    const b = $('resetBtn');
+    if (!resetArm) { resetArm = 1; b.textContent = 'Confirm reset'; setTimeout(() => { resetArm = 0; b.textContent = 'Reset'; }, 3000); return; }
+    resetArm = 0; b.textContent = 'Reset'; newRun(); drawLines();
+  });
+  /* Phantom connect: read-only. Only connect() is called, which shares the public address. No signing, no transactions, no network calls. */
+  (function () {
+    let wAddr = null;
+    const btn = $('walletBtn'), txt = $('walletTxt'), msg = $('wMsg');
+    const IDLE = 'Optional. Only your public address is read. This paper bot never signs or sends anything.';
+    const prov = () => { try { const p = (window.phantom && window.phantom.solana) || window.solana; return p && p.isPhantom ? p : null; } catch (e) { return null; } };
+    const view = (note) => {
+      btn.setAttribute('aria-pressed', wAddr ? 'true' : 'false');
+      txt.textContent = wAddr ? wAddr.slice(0, 4) + '\u2026' + wAddr.slice(-4) + ' \u00b7 disconnect' : 'Connect Phantom';
+      msg.textContent = note || (wAddr ? 'Connected, read-only. Paper trades below stay simulated and do not use this wallet.' : IDLE);
+    };
+    btn.addEventListener('click', async () => {
+      const p = prov();
+      if (wAddr) { try { if (p && p.disconnect) await p.disconnect(); } catch (e) {} wAddr = null; view(); return; }
+      if (!p) { view('Phantom not found in this browser. It needs the Phantom extension in desktop Chrome. Phone browsers and the Claude app do not expose it.'); return; }
+      try {
+        const r = await p.connect();
+        const pk = (r && r.publicKey) || p.publicKey;
+        wAddr = pk ? pk.toString() : null;
+        view(wAddr ? null : 'Connect returned no address.');
+      } catch (e) {
+        view(e && e.code === 4001 ? 'Connection cancelled.' : 'Could not connect. Try again.');
+      }
+    });
+  })();
+
+  $('edgeBtn').addEventListener('click', () => {
+    edgeOn = !edgeOn; if (eng) eng.state.cfg.edge = edgeOn;
+    const b = $('edgeBtn'); b.textContent = 'Edge: ' + (edgeOn ? 'on' : 'off'); b.setAttribute('aria-pressed', edgeOn ? 'true' : 'false');
+    $('footTxt').textContent = edgeOn ? 'Synthetic market: prices, whales and rugs come from a random model with trending moves and a whale hint built in. Long runs drift upward because of that.' : 'Synthetic market: prices, whales and rugs come from a random model with no built-in edge, so fees (0.3% + $0.03 per trade side) and slippage decide.';
+  });
+  $('tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('.tab'); if (!b) return;
+    pinned = pinned === b.dataset.sym ? null : b.dataset.sym; render();
+  });
+  window.addEventListener('resize', () => { if (!$('desk').hidden) { drawLines(); render(); } });
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
