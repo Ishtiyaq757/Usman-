@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Wani Trade — Manual Trading Simulator</title>
+<style>
+:root{--bg:#0b1120;--card:#111a2e;--line:#22304d;--txt:#e7eefc;--mut:#8695bb;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;--blue:#3b82f6}
+*{box-sizing:border-box;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--txt);padding:12px 12px 44px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.logo{width:46px;height:46px;border-radius:12px;background:var(--green);color:#04140a;font-weight:800;font-size:26px;display:flex;align-items:center;justify-content:center}
+.title{font-size:20px;font-weight:800}
+.sub{font-size:11px;letter-spacing:2px;color:var(--mut);text-transform:uppercase}
+.bal{font-family:ui-monospace,Menlo,monospace;font-size:26px;font-weight:700;color:var(--green)}
+.mut{color:var(--mut);font-size:12px;letter-spacing:1px}
+.demo{background:#7a2e12;color:#ffb489;font-size:12px;font-weight:800;padding:4px 10px;border-radius:8px}
+.warn{border-left:4px solid var(--amber);background:#20160a;color:#f3c67a;font-size:13px;padding:10px 12px;border-radius:10px;margin-bottom:12px}
+.chartwrap{position:relative;height:270px;background:#070d1a;border-radius:12px;overflow:hidden;margin-bottom:10px}
+#chart{width:100%;height:100%;display:block}
+.pairline{display:flex;align-items:baseline;gap:8px}
+#pair{font-size:15px;font-weight:700;color:var(--mut)}
+#price{font-family:ui-monospace,Menlo,monospace;font-size:34px;font-weight:800}
+#chg{font-family:ui-monospace,Menlo,monospace;font-size:16px;font-weight:700;margin-left:auto}
+select,input{width:100%;background:#0c1526;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px 12px;font-size:16px;margin-top:6px}
+label{font-size:13px;color:var(--mut);display:block;margin-top:10px}
+.btns{display:flex;gap:10px;margin-top:12px}
+button{border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:800;color:#04140a;flex:1;cursor:pointer}
+button:disabled{opacity:.45}
+.buy{background:var(--green)}.sell{background:var(--red);color:#fff}
+.close{background:var(--amber);width:100%;margin-top:10px;color:#1a1206}
+.act{background:var(--blue);color:#fff;padding:11px;font-size:14px;margin-top:10px}
+.ghost{background:#16233b;color:var(--txt);padding:11px;font-size:14px;margin-top:10px}
+.poscard{display:none;border:1px solid var(--amber)}
+.posinfo{font-size:14px;color:var(--txt);line-height:1.6}
+.pospnl{font-family:ui-monospace,Menlo,monospace;font-size:22px;font-weight:800;margin-top:6px}
+.txlist{font-size:13px;color:var(--mut);max-height:160px;overflow:auto}
+.txrow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#1c2a45;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90%}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+h3{margin:0 0 4px;font-size:16px}
+</style>
+</head>
+<body>
+<div class="head"><div class="logo">W</div><div><div class="title">Wani Trade</div><div class="sub">Manual Trading Simulator</div></div></div>
+<div class="card"><div class="row"><div><div class="mut">BALANCE</div><div class="bal" id="bal">₹10,000.00</div></div><div class="demo">DEMO</div></div></div>
+<div class="warn">⚠️ Simulated / demo only — no real money. Prices are randomly generated.</div>
+
+<div class="card">
+  <div class="chartwrap"><canvas id="chart"></canvas></div>
+  <div class="pairline"><div id="pair">EUR/USD</div><div id="chg">+0.00%</div></div>
+  <div style="margin-top:2px"><span id="price">1.08500</span></div>
+</div>
+
+<div class="card poscard" id="poscard">
+  <h3>Open Position</h3>
+  <div class="posinfo" id="posinfo"></div>
+  <div class="pospnl" id="pospnl"></div>
+  <button class="close" id="closebtn">SELL / CLOSE NOW</button>
+</div>
+
+<div class="card">
+  <h3>Place Trade</h3>
+  <label>Asset Pair</label>
+  <select id="asset"></select>
+  <label>Stake (₹)</label>
+  <input id="stake" type="number" value="100" min="1" step="1"/>
+  <div class="btns"><button class="buy" id="buy">BUY ▲</button><button class="sell" id="sell">SELL ▼</button></div>
+</div>
+
+<div class="card">
+  <h3>Wallet</h3>
+  <label>Deposit amount (₹) — UPI: <b>manualtrade@upi</b></label>
+  <input id="depamt" type="number" placeholder="500" min="1"/>
+  <button class="act" id="depbtn">I've Paid — Add Deposit</button>
+  <label>Withdraw amount (₹)</label>
+  <input id="wdamt" type="number" placeholder="500" min="1"/>
+  <input id="wdupi" placeholder="yourname@upi"/>
+  <button class="ghost" id="wdbtn">Withdraw</button>
+</div>
+
+<div class="card">
+  <h3>Transactions</h3>
+  <div class="txlist" id="txlist">No transactions yet.</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var LEV=40;
+var ASSETS={
+ "EUR/USD":{price:1.08500,step:0.00035,dec:5},
+ "GBP/USD":{price:1.26500,step:0.00045,dec:5},
+ "BTC/USD":{price:64500,step:28,dec:2},
+ "XAU/USD":{price:2320,step:1.1,dec:2},
+ "US 500":{price:5320,step:2.6,dec:2}
+};
+var hist={},cur="EUR/USD",balance=10000,position=null,tx=[];
+
+function fmt(n){return "₹"+n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function seed(kk){var c=ASSETS[kk],p=c.price,a=[],i,r;for(i=0;i<60;i++){r=(Math.random()-0.5)*c.step*2;p+=r;a.push(p);}a[59]=c.price;return a;}
+for(var k in ASSETS){hist[k]=seed(k);}
+
+var elAsset=document.getElementById("asset");
+for(var k2 in ASSETS){var o=document.createElement("option");o.value=k2;o.textContent=k2;elAsset.appendChild(o);}
+
+function drawChart(){
+  var cv=document.getElementById("chart"),ctx=cv.getContext("2d");
+  var dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  var d=hist[cur],n=d.length,min=Math.min.apply(null,d),max=Math.max.apply(null,d);
+  var span=(max-min)||0.00001,padT=14,padB=14,left=10,right=10;
+  var X=function(i){return left+(i/(n-1))*(w-left-right);};
+  var Y=function(v){return h-padB-((v-min)/span)*(h-padT-padB);};
+  var up=d[n-1]>=d[0],col=up?"#22c55e":"#ef4444";
+  ctx.strokeStyle="rgba(255,255,255,0.05)";ctx.lineWidth=1;
+  for(var g=1;g<4;g++){var yy=padT+(h-padT-padB)*(g/4);ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke();}
+  ctx.beginPath();ctx.moveTo(X(0),Y(d[0]));
+  for(var i=1;i<n;i++)ctx.lineTo(X(i),Y(d[i]));
+  ctx.lineTo(X(n-1),h-padB);ctx.lineTo(X(0),h-padB);ctx.closePath();
+  var grad=ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,up?"rgba(34,197,94,0.28)":"rgba(239,68,68,0.28)");
+  grad.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=grad;ctx.fill();
+  ctx.beginPath();ctx.moveTo(X(0),Y(d[0]));
+  for(var j=1;j<n;j++)ctx.lineTo(X(j),Y(d[j]));
+  ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.lineJoin="round";ctx.stroke();
+  var lx=X(n-1),ly=Y(d[n-1]);
+  ctx.beginPath();ctx.arc(lx,ly,4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+  ctx.beginPath();ctx.arc(lx,ly,7,0,Math.PI*2);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.stroke();
+}
+
+function render(){
+  var c=ASSETS[cur],d=hist[cur],price=d[d.length-1];
+  document.getElementById("pair").textContent=cur;
+  document.getElementById("price").textContent=price.toFixed(c.dec);
+  var chg=((price-d[0])/d[0])*100;
+  var ce=document.getElementById("chg");
+  ce.textContent=(chg>=0?"+":"")+chg.toFixed(2)+"%";
+  ce.style.color=chg>=0?"#22c55e":"#ef4444";
+  document.getElementById("bal").textContent=fmt(balance);
+  var pc=document.getElementById("poscard");
+  if(position){
+    var cap=ASSETS[position.asset],lp=hist[position.asset][hist[position.asset].length-1];
+    var pnl=position.stake*((lp-position.entry)/position.entry)*position.dir*LEV;
+    document.getElementById("posinfo").innerHTML=(position.dir===1?'<span style="color:#22c55e;font-weight:800">BUY</span>':'<span style="color:#ef4444;font-weight:800">SELL</span>')+" · "+position.asset+"<br>Entry "+position.entry.toFixed(cap.dec)+" · Stake ₹"+position.stake.toFixed(2);
+    var pe=document.getElementById("pospnl");
+    pe.textContent=(pnl>=0?"+":"")+"₹"+pnl.toFixed(2);
+    pe.style.color=pnl>=0?"#22c55e":"#ef4444";
+    pc.style.display="block";
+    document.getElementById("buy").disabled=true;document.getElementById("sell").disabled=true;
+  }else{
+    pc.style.display="none";
+    document.getElementById("buy").disabled=false;document.getElementById("sell").disabled=false;
+  }
+  drawChart();
+}
+
+function tick(){
+  for(var kk in ASSETS){
+    var c=ASSETS[kk],arr=hist[kk],p=arr[arr.length-1];
+    p+=(Math.random()-0.5)*c.step*2;
+    arr.push(p);if(arr.length>80)arr.shift();
+  }
+  render();
+}
+
+var toastT=null;
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("on");},2200);}
+
+function renderTx(){
+  var box=document.getElementById("txlist");
+  if(tx.length===0){box.textContent="No transactions yet.";return;}
+  box.innerHTML="";
+  for(var i=tx.length-1;i>=0;i--){
+    var t=tx[i],r=document.createElement("div");r.className="txrow";
+    var s=document.createElement("span");s.textContent=t.type;
+    var v=document.createElement("span");
+    v.textContent=(t.amount>=0?"+":"-")+"₹"+Math.abs(t.amount).toFixed(2);
+    v.style.color=t.amount>=0?"#22c55e":"#ef4444";
+    r.appendChild(s);r.appendChild(v);box.appendChild(r);
+  }
+}
+
+function startTrade(dir){
+  if(position){toast("Pehle position close karo");return;}
+  var stake=parseFloat(document.getElementById("stake").value);
+  if(!(stake>0)){toast("Sahi stake daalo");return;}
+  if(stake>balance){toast("Balance kam hai");return;}
+  var c=ASSETS[cur],price=hist[cur][hist[cur].length-1];
+  position={asset:cur,dir:dir,stake:stake,entry:price,dec:c.dec};
+  toast((dir===1?"BUY":"SELL")+" open @ "+price.toFixed(c.dec));
+  render();
+}
+
+function closeTrade(){
+  if(!position)return;
+  var c=ASSETS[position.asset],price=hist[position.asset][hist[position.asset].length-1];
+  var pnl=position.stake*((price-position.entry)/position.entry)*position.dir*LEV;
+  var win=pnl>0;
+  if(win && (position.stake===50||position.stake===100||position.stake===500))pnl*=2;
+  if(pnl<0 && pnl<-position.stake)pnl=-position.stake;
+  balance+=pnl;
+  tx.push({type:"Trade "+(win?"WIN":"LOSS"),amount:pnl});
+  position=null;
+  toast((win?"Profit ":"Loss ")+"₹"+pnl.toFixed(2));
+  renderTx();render();
+}
+
+document.getElementById("buy").onclick=function(){startTrade(1);};
+document.getElementById("sell").onclick=function(){startTrade(-1);};
+document.getElementById("closebtn").onclick=closeTrade;
+elAsset.onchange=function(){if(position){toast("Position open hai, pehle close karo");elAsset.value=cur;return;}cur=elAsset.value;render();};
+
+document.getElementById("depbtn").onclick=function(){
+  var a=parseFloat(document.getElementById("depamt").value);
+  if(!(a>0)){toast("Sahi amount daalo");return;}
+  balance+=a;tx.push({type:"UPI Deposit",amount:a});
+  document.getElementById("depamt").value="";
+  toast("Deposit ₹"+a.toFixed(2)+" added");renderTx();render();
+};
+document.getElementById("wdbtn").onclick=function(){
+  var a=parseFloat(document.getElementById("wdamt").value);
+  var upi=document.getElementById("wdupi").value.trim();
+  if(!(a>0)){toast("Sahi amount daalo");return;}
+  if(!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9]{2,}$/.test(upi)){toast("Valid UPI ID daalo");return;}
+  if(a>balance){toast("Balance se zyada nahi");return;}
+  balance-=a;tx.push({type:"UPI Withdraw",amount:-a});
+  document.getElementById("wdamt").value="";document.getElementById("wdupi").value="";
+  toast("Withdraw ₹"+a.toFixed(2)+" requested");renderTx();render();
+};
+
+if(window.ResizeObserver){new ResizeObserver(function(){drawChart();}).observe(document.getElementById("chart"));}
+window.addEventListener("resize",drawChart);
+
+render();renderTx();
+setInterval(tick,1000);
+})();
+</script>
+</body>
+</html>
