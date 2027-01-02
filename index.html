@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wani Trade — Manual Trading Simulator</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:radial-gradient(circle at 20% 0%,#1a2438 0%,#0f172a 45%,#0b1120 100%);
+    color:#e2e8f0;min-height:100vh;padding:16px;
+  }
+  .mono{font-family:'SF Mono','JetBrains Mono','Courier New',monospace}
+  .hidden{display:none!important}
+  .app-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#22c55e,#16a34a);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#0b1120}
+  .brand h1{font-size:20px;letter-spacing:.5px}
+  .brand .sub{font-size:11px;color:#64748b;letter-spacing:1px;text-transform:uppercase}
+  .header-right{display:flex;align-items:center;gap:10px}
+  .balance-box{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column}
+  .balance-box .label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:1px}
+  .balance-box .val{font-size:18px;font-weight:700;color:#22c55e}
+  .demo-badge{background:#7c2d12;color:#fdba74;font-size:11px;font-weight:700;padding:6px 10px;border-radius:8px;letter-spacing:1px}
+  .demo-note{background:#1e293b;border:1px solid #334155;border-left:3px solid #f59e0b;border-radius:10px;padding:10px 14px;font-size:12px;color:#94a3b8;margin-bottom:14px}
+  .layout{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start}
+  @media(max-width:820px){.layout{grid-template-columns:1fr}}
+  .card{background:#111c30;border:1px solid #1e293b;border-radius:16px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.25);margin-bottom:16px}
+  .asset-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .asset-tab{background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer;transition:.15s;font-weight:600}
+  .asset-tab:hover{border-color:#475569}
+  .asset-tab.active{background:#166534;border-color:#22c55e;color:#dcfce7}
+  #chart{width:100%;height:260px;display:block;border-radius:12px;background:#0b1220}
+  .price-row{display:flex;align-items:flex-end;justify-content:space-between;margin-top:14px}
+  .asset-name{font-size:14px;color:#94a3b8;font-weight:600}
+  .big-price{font-size:30px;font-weight:800;line-height:1.1}
+  .change{font-size:15px;font-weight:700;padding:4px 10px;border-radius:8px}
+  .up{color:#22c55e}.down{color:#ef4444}
+  .bg-up{background:rgba(34,197,94,.12)}
+  .bg-down{background:rgba(239,68,68,.12)}
+  h2{font-size:15px;margin-bottom:12px;color:#e2e8f0;letter-spacing:.3px}
+  label{font-size:12px;color:#94a3b8;display:block;margin:12px 0 6px}
+  input[type=number],input[type=text]{
+    width:100%;background:#0b1220;border:1px solid #334155;color:#e2e8f0;
+    border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;outline:none
+  }
+  input:focus{border-color:#22c55e}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .chip{position:relative;background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:9px;padding:8px 12px;font-size:13px;cursor:pointer;font-weight:600;transition:.15s}
+  .chip:hover{border-color:#475569}
+  .chip.active{background:#166534;border-color:#22c55e;color:#dcfce7}
+  .chip .boost{font-size:9px;font-weight:800;color:#fbbf24;margin-left:4px}
+  .promo{font-size:12px;color:#fbbf24;background:rgba(251,191,36,.08);border:1px dashed rgba(251,191,36,.35);border-radius:9px;padding:8px 10px;margin:10px 0}
+  .trade-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .btn{border:none;border-radius:11px;padding:14px;font-size:14px;font-weight:800;cursor:pointer;letter-spacing:.5px;transition:.15s;font-family:inherit}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.buy{background:linear-gradient(135deg,#22c55e,#16a34a);color:#052e16}
+  .btn.sell{background:linear-gradient(135deg,#ef4444,#dc2626);color:#450a0a}
+  .btn.close{width:100%;margin-top:12px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#451a03}
+  .btn.deposit{background:#166534;color:#dcfce7}
+  .btn.withdraw{background:#1e293b;color:#cbd5e1;border:1px solid #334155}
+  .btn.primary{width:100%;margin-top:14px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#052e16}
+  .op-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .pill{font-size:12px;font-weight:800;padding:4px 12px;border-radius:8px}
+  .pill.buy{background:rgba(34,197,94,.15);color:#22c55e}
+  .pill.sell{background:rgba(239,68,68,.15);color:#ef4444}
+  .op-rows{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px}
+  .op-rows div{display:flex;flex-direction:column;gap:2px}
+  .op-rows span{color:#64748b;font-size:11px}
+  .op-rows b{color:#e2e8f0}
+  .op-pnl{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #1e293b}
+  .op-pnl .big{font-size:24px;font-weight:800}
+  .wallet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .wallet-head .mono{font-size:18px;font-weight:800;color:#22c55e}
+  .wallet-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tx-list{margin-top:14px;display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto}
+  .tx{display:flex;justify-content:space-between;align-items:center;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:9px 12px;font-size:12px}
+  .tx .t-left{display:flex;flex-direction:column;gap:2px}
+  .tx .t-type{font-weight:700;color:#cbd5e1}
+  .tx .t-meta{color:#64748b;font-size:10px}
+  .tx .t-amt{font-weight:800}
+  .empty{color:#64748b;font-size:12px;text-align:center;padding:16px}
+  .overlay{position:fixed;inset:0;background:rgba(5,10,20,.8);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;backdrop-filter:blur(4px)}
+  .modal{background:#111c30;border:1px solid #334155;border-radius:18px;padding:20px;width:100%;max-width:400px;max-height:90vh;overflow-y:auto}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .modal-head h3{font-size:17px}
+  .close-x{background:none;border:none;color:#94a3b8;font-size:26px;cursor:pointer;line-height:1}
+  .upi-box{background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:12px;margin-top:12px}
+  .upi-box .label{font-size:11px;color:#64748b;margin:0 0 6px}
+  .upi-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .upi-row .mono{font-size:14px;font-weight:700;color:#22c55e}
+  .copy-btn{background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}
+  .qr-wrap{display:flex;justify-content:center;margin:14px 0}
+  #qrCanvas{background:#0b1220;border-radius:10px;padding:8px}
+  .err{color:#ef4444;font-size:12px;margin-top:6px}
+  #toastWrap{position:fixed;top:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:100;width:max-content;max-width:90vw}
+  .toast{padding:11px 18px;border-radius:11px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:slideIn .25s ease}
+  .toast.success{background:#166534;color:#dcfce7;border:1px solid #22c55e}
+  .toast.error{background:#7f1d1d;color:#fecaca;border:1px solid #ef4444}
+  @keyframes slideIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<div id="toastWrap"></div>
+
+<header class="app-header">
+  <div class="brand">
+    <div class="logo">W</div>
+    <div>
+      <h1>Wani Trade</h1>
+      <span class="sub">Manual Trading Simulator</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="balance-box">
+      <span class="label">Balance</span>
+      <span class="val mono" id="balance">₹10,000.00</span>
+    </div>
+    <span class="demo-badge">DEMO</span>
+  </div>
+</header>
+
+<div class="demo-note">⚠️ Simulated / demo only — no real money. Prices are randomly generated.</div>
+
+<div class="layout">
+  <div class="col-main">
+    <div class="card">
+      <div class="asset-tabs" id="assetTabs"></div>
+      <canvas id="chart"></canvas>
+      <div class="price-row">
+        <div>
+          <div class="asset-name" id="currentAssetName">EUR/USD</div>
+          <div class="big-price mono" id="currentPrice">1.08500</div>
+        </div>
+        <div class="change mono" id="changePct">+0.00%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-side">
+    <div class="card trade-panel">
+      <h2>Place Trade</h2>
+      <label>Stake (₹)</label>
+      <input type="number" id="stakeInput" value="100" min="1" step="1">
+      <div class="chips" id="amountChips"></div>
+      <div class="promo">₹50 / ₹100 / ₹500 trades earn 2× profit. Losses stay normal.</div>
+      <div class="trade-buttons">
+        <button class="btn buy" id="buyBtn">BUY / UP</button>
+        <button class="btn sell" id="sellBtn">SELL / DOWN</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="openPosCard">
+      <div class="op-header">
+        <span style="font-weight:700">Open Position</span>
+        <span class="pill" id="opSide">BUY</span>
+      </div>
+      <div class="op-rows">
+        <div><span>Asset</span><b id="opAsset">-</b></div>
+        <div><span>Stake</span><b class="mono" id="opStake">-</b></div>
+        <div><span>Entry</span><b class="mono" id="opEntry">-</b></div>
+        <div><span>Current</span><b class="mono" id="opCurrent">-</b></div>
+      </div>
+      <div class="op-pnl">
+        <span>Live P&L</span>
+        <span class="big mono" id="opPnl">₹0.00</span>
+      </div>
+      <button class="btn close" id="closeBtn">CLOSE / SELL NOW</button>
+    </div>
+
+    <div class="card wallet">
+      <div class="wallet-head">
+        <h2 style="margin:0">Wallet</h2>
+        <span class="mono" id="walletBalance">₹10,000.00</span>
+      </div>
+      <div class="wallet-btns">
+        <button class="btn deposit" id="depositBtn">+ Deposit (UPI)</button>
+        <button class="btn withdraw" id="withdrawBtn">Withdraw (UPI ID)</button>
+      </div>
+      <div class="tx-list" id="txList"><div class="empty">No transactions yet.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- DEPOSIT MODAL -->
+<div class="overlay hidden" id="depositModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Deposit via UPI</h3><button class="close-x" data-close="depositModal">×</button></div>
+    <label>Amount (₹)</label>
+    <div class="chips" id="depositChips"></div>
+    <input type="number" id="depositAmount" placeholder="Enter amount" min="1" step="1">
+    <div class="upi-box">
+      <div class="label">Pay to UPI ID</div>
+      <div class="upi-row">
+        <span class="mono" id="upiIdText">manualtrade@upi</span>
+        <button class="copy-btn" id="copyUpi">Copy</button>
+      </div>
+    </div>
+    <div class="qr-wrap"><canvas id="qrCanvas" width="140" height="140"></canvas></div>
+    <button class="btn primary" id="paidBtn">I've Paid — Credit Balance</button>
+  </div>
+</div>
+
+<!-- WITHDRAW MODAL -->
+<div class="overlay hidden" id="withdrawModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Withdraw to UPI</h3><button class="close-x" data-close="withdrawModal">×</button></div>
+    <label>Your UPI ID</label>
+    <input type="text" id="wUpi" placeholder="e.g. name@okaxis">
+    <label>Amount (₹)</label>
+    <input type="number" id="wAmount" placeholder="Enter amount" min="1" step="1">
+    <div class="err hidden" id="wErr"></div>
+    <button class="btn primary" id="withdrawSubmit">Submit Withdrawal</button>
+  </div>
+</div>
+
+<script>
+const LEVERAGE = 40;
+const UPI_ID = 'manualtrade@upi';
+const BOOST_AMOUNTS = [50,100,500];
+
+const ASSETS = [
+  {name:'EUR/USD', base:1.0850, dec:5, vol:0.00035, price:1.0850},
+  {name:'GBP/USD', base:1.2700, dec:5, vol:0.00045, price:1.2700},
+  {name:'BTC/USD', base:65000,  dec:2, vol:28,      price:65000},
+  {name:'XAU/USD', base:2400,   dec:2, vol:1.1,     price:2400},
+  {name:'US 500',  base:5500,   dec:2, vol:2.6,     price:5500}
+];
+ASSETS.forEach(a=>{a.history=[a.price]});
+
+let currentAssetIndex = 0;
+let balance = 10000;
+let openPos = null;
+let txList = [];
+
+const $ = id => document.getElementById(id);
+
+// ---------- FORMAT HELPERS ----------
+function money(n){
+  return '₹' + n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+// ---------- TOAST ----------
+function toast(msg,type){
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type||'success');
+  el.textContent = msg;
+  $('toastWrap').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); },2500);
+}
+
+// ---------- BALANCE ----------
+function updateBalance(){
+  $('balance').textContent = money(balance);
+  $('walletBalance').textContent = money(balance);
+}
+
+// ---------- ASSET TABS ----------
+function buildTabs(){
+  const wrap = $('assetTabs');
+  ASSETS.forEach((a,i)=>{
+    const b = document.createElement('button');
+    b.className = 'asset-tab' + (i===currentAssetIndex?' active':'');
+    b.textContent = a.name;
+    b.onclick = ()=>{
+      currentAssetIndex = i;
+      document.querySelectorAll('.asset-tab').forEach((x,xi)=>x.classList.toggle('active',xi===i));
+      updateDisplay();
+    };
+    wrap.appendChild(b);
+  });
+}
+
+// ---------- QUICK AMOUNT CHIPS ----------
+function buildChips(){
+  const wrap = $('amountChips');
+  [25,50,100,200,500].forEach(v=>{
+    const c = document.createElement('button');
+    c.className = 'chip' + (v===100?' active':'');
+    c.innerHTML = '₹'+v + (BOOST_AMOUNTS.includes(v)?'<span class="boost">2×</span>':'');
+    c.onclick = ()=>{
+      $('stakeInput').value = v;
+      document.querySelectorAll('#amountChips .chip').forEach(x=>x.classList.remove('active'));
+      c.classList.add('active');
+    };
+    wrap.appendChild(c);
+  });
+}
+
+// ---------- CHART ----------
+function drawChart(a){
+  const canvas = $('chart');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.clientWidth || 600;
+  const h = canvas.clientHeight || 260;
+  canvas.width = w; canvas.height = h;
+  ctx.clearRect(0,0,w,h);
+
+  // grid
+  ctx.strokeStyle = '#152238';
+  ctx.lineWidth = 1;
+  for(let i=1;i<4;i++){
+    const y = (h/4)*i;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+  }
+
+  const hist = a.history;
+  if(hist.length<2) return;
+  const min = Math.min(...hist), max = Math.max(...hist);
+  const range = (max-min) || 1;
+  const pad = 14;
+  const pts = hist.map((p,i)=>({
+    x: pad + (i/(hist.length-1))*(w-2*pad),
+    y: pad + (1-(p-min)/range)*(h-2*pad)
+  }));
+  const rising = hist[hist.length-1] >= hist[0];
+  const color = rising ? '#22c55e' : '#ef4444';
+
+  // fill
+  const grad = ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0, rising?'rgba(34,197,94,.25)':'rgba(239,68,68,.25)');
+  grad.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, h);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x, h);
+  ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+
+  // line
+  ctx.beginPath();
+  pts.forEach((p,i)=> i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.stroke();
+
+  // last dot
+  const last = pts[pts.length-1];
+  ctx.beginPath(); ctx.arc(last.x,last.y,4,0,Math.PI*2);
+  ctx.fillStyle = color; ctx.fill();
+}
+
+// ---------- DISPLAY UPDATE ----------
+function updateDisplay(){
+  const a = ASSETS[currentAssetIndex];
+  $('currentAssetName').textContent = a.name;
+  $('currentPrice').textContent = a.price.toFixed(a.dec);
+  const first = a.history[0];
+  const chg = ((a.price-first)/first)*100;
+  const chgEl = $('changePct');
+  chgEl.textContent = (chg>=0?'+':'') + chg.toFixed(2) + '%';
+  chgEl.className = 'change mono ' + (chg>=0?'up bg-up':'down bg-down');
+  $('currentPrice').className = 'big-price mono ' + (chg>=0?'up':'down');
+  drawChart(a);
+}
+
+// ---------- PRICE ENGINE ----------
+function tick(){
+  ASSETS.forEach(a=>{
+    let np = a.price + (Math.random()*2-1)*a.vol;
+    if(np < a.base*0.5) np = a.base*0.5;
+    a.price = np;
+    a.history.push(np);
+    if(a.history.length>60) a.history.shift();
+  });
+  updateDisplay();
+  if(openPos) updateOpenPos();
+}
+setInterval(tick,1000);
+
+// ---------- TRADE ----------
+function computePnl(pos, cur){
+  const dir = pos.side==='BUY'?1:-1;
+  let pnl = pos.stake * ((cur-pos.entry)/pos.entry) * dir * LEVERAGE;
+  if(pnl < -pos.stake) pnl = -pos.stake; // loss capped at stake
+  return pnl;
+}
+
+function openPosition(side){
+  if(openPos) return;
+  const amt = Number($('stakeInput').value);
+  if(!amt || amt < 1){ toast('Enter a valid amount (₹1 or more)','error'); return; }
+  if(amt > balance){ toast('Amount exceeds available balance','error'); return; }
+  const a = ASSETS[currentAssetIndex];
+  openPos = { assetIndex: currentAssetIndex, side, entry: a.price, stake: amt };
+  balance -= amt;
+  updateBalance();
+  $('openPosCard').classList.remove('hidden');
+  $('buyBtn').disabled = true;
+  $('sellBtn').disabled = true;
+  updateOpenPos();
+  toast(side + ' opened · ' + a.name + ' @ ' + a.price.toFixed(a.dec), 'success');
+}
+
+function updateOpenPos(){
+  if(!openPos) return;
+  const a = ASSETS[openPos.assetIndex];
+  const pnl = computePnl(openPos, a.price);
+  $('opSide').textContent = openPos.side;
+  $('opSide').className = 'pill ' + (openPos.side==='BUY'?'buy':'sell');
+  $('opAsset').textContent = a.name;
+  $('opStake').textContent = money(openPos.stake);
+  $('opEntry').textContent = openPos.entry.toFixed(a.dec);
+  $('opCurrent').textContent = a.price.toFixed(a.dec);
+  const pnlEl = $('opPnl');
+  pnlEl.textContent = (pnl>=0?'+':'') + money(pnl).replace('₹',pnl>=0?'₹':'₹');
+  pnlEl.textContent = (pnl>=0?'+₹':'₹') + money(Math.abs(pnl)).replace('₹','');
+  pnlEl.className = 'big mono ' + (pnl>=0?'up':'down');
+}
+
+function closePosition(){
+  if(!openPos) return;
+  const a = ASSETS[openPos.assetIndex];
+  let pnl = computePnl(openPos, a.price);
+  const isWin = pnl > 0;
+  let boosted = false;
+  if(isWin && BOOST_AMOUNTS.includes(openPos.stake)){ pnl *= 2; boosted = true; }
+
+  balance += openPos.stake + pnl;
+  updateBalance();
+
+  addTx('Trade', pnl, openPos.side + ' · ' + a.name + (boosted?' · 2×':''), isWin?'Success':'Closed');
+
+  const msg = isWin
+    ? 'WIN +₹' + Math.abs(pnl).toFixed(2) + (boosted?' (2× PROFIT applied)':'')
+    : 'LOSS -₹' + Math.abs(pnl).toFixed(2);
+  toast('CLOSE ✓ ' + msg, isWin?'success':'error');
+
+  openPos = null;
+  $('openPosCard').classList.add('hidden');
+  $('buyBtn').disabled = false;
+  $('sellBtn').disabled = false;
+}
+
+// ---------- TRANSACTIONS ----------
+function addTx(type, amount, meta, status){
+  txList.unshift({ type, amount, meta, status, time:new Date().toLocaleTimeString() });
+  renderTx();
+}
+
+function renderTx(){
+  const wrap = $('txList');
+  if(!txList.length){ wrap.innerHTML = '<div class="empty">No transactions yet.</div>'; return; }
+  wrap.innerHTML = txList.map(t=>{
+    const color = t.amount >= 0 ? 'up' : 'down';
+    const sign = t.amount >= 0 ? '+' : '-';
+    return '<div class="tx">' +
+      '<div class="t-left"><span class="t-type">' + t.type + ' <span style="color:#64748b;font-weight:400">· ' + t.status + '</span></span>' +
+      '<span class="t-meta">' + t.meta + ' · ' + t.time + '</span></div>' +
+      '<span class="t-amt ' + color + ' mono">' + sign + money(Math.abs(t.amount)).replace('₹','₹') + '</span>' +
+      '</div>';
+  }).join('');
+}
+
+// ---------- MODALS ----------
+function openModal(id){ $(id).classList.remove('hidden'); }
+function closeModal(id){ $(id).classList.add('hidden'); }
+document.querySelectorAll('[data-close]').forEach(b=>{
